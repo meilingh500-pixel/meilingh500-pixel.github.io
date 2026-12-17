@@ -1,0 +1,29 @@
+name: sync-index
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch page
+        run: |
+          curl -sSL "https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/DpeubqdN7o1ulwxjfeBcUCJNnGb" -o index.html
+          wc -c index.html
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git ls-files index.html)" ] && git diff --quiet -- index.html; then
+            echo "no change"; exit 0
+          fi
+          git add -f index.html
+          git commit -m "sync index.html [skip ci]" || echo "nothing to commit"
+          git push
