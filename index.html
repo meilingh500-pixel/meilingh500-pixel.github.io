@@ -1,0 +1,1709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>无限打印照相馆 · PHOTO BOOTH</title>
+<link rel="stylesheet" href="https://miaoda.feishu.cn/fonts/css2?family=Anton&family=Playfair+Display:ital,wght@1,500;1,600&family=Noto+Sans+SC:wght@300;400;500;700&display=swap">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+    background:#F5F2EC;color:#333B36;overflow:hidden;
+  }
+  .app{display:flex;height:100dvh;width:100%}
+
+  /* ---------- 舞台 ---------- */
+  .stage{
+    position:relative;flex:1;min-width:0;
+    display:flex;align-items:center;justify-content:center;
+    padding:16px;background:#EDE8E0;overflow:hidden;
+    background-image:linear-gradient(160deg,#F3EEE6,#E7E0D5);
+  }
+  .stage::after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    box-shadow:inset 0 0 120px rgba(160,150,135,.18);
+  }
+  .bg-fill{
+    position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;
+    transition:opacity .26s ease;pointer-events:none;
+  }
+  .bg-veil{
+    position:absolute;inset:0;z-index:0;pointer-events:none;
+    background:radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.08) 0%, rgba(70,64,52,.10) 78%, rgba(60,54,44,.16) 100%);
+  }
+  #stage{
+    position:relative;z-index:1;
+    height:100%;width:auto;max-width:100%;display:block;
+    border-radius:6px;
+    cursor:zoom-in;background:transparent;
+  }
+  .stage:fullscreen{padding:0;background:#EDE8E0}
+  .stage:fullscreen #stage{height:100%;width:auto;max-width:100%;border-radius:0;box-shadow:none}
+
+  /* 录制中角标 */
+  .rec-badge{
+    position:absolute;top:26px;left:50%;transform:translateX(-50%);
+    display:none;align-items:center;gap:8px;
+    padding:7px 14px;border-radius:99px;
+    background:rgba(30,32,30,.72);color:#fff;font-size:13px;letter-spacing:.06em;
+    backdrop-filter:blur(6px);z-index:5;
+  }
+  .rec-badge.on{display:flex}
+  .rec-badge i{width:8px;height:8px;border-radius:50%;background:#ff5b5b;animation:blink 1s infinite}
+  @keyframes blink{50%{opacity:.2}}
+
+  /* 全屏工具条 */
+  .fs-bar{
+    position:absolute;right:24px;bottom:22px;
+    display:none;gap:9px;z-index:6;
+  }
+  .fs-bar .btn{padding:10px 14px;font-size:12.5px}
+  .stage:fullscreen .fs-bar{display:flex}
+  .fs-bar .btn{background:rgba(255,255,255,.9);box-shadow:0 8px 26px rgba(0,0,0,.14)}
+
+  .drop-hint{
+    position:absolute;inset:16px;border-radius:22px;
+    border:2px dashed rgba(126,168,148,.0);
+    background:rgba(168,213,194,.0);
+    display:flex;align-items:center;justify-content:center;
+    color:#2f6b55;font-size:17px;letter-spacing:.04em;
+    transition:.2s;pointer-events:none;z-index:4;opacity:0;
+  }
+  .dragging .drop-hint{
+    border-color:rgba(126,168,148,.85);background:rgba(168,213,194,.28);
+    backdrop-filter:blur(2px);opacity:1;
+  }
+
+  /* ---------- 控制面板 ---------- */
+  .ctrl{
+    width:392px;flex:none;overflow-y:auto;padding:26px 24px 40px;
+    background:#FFFDF9;border-left:1px solid #EDE6DA;
+  }
+  .ctrl::-webkit-scrollbar{width:6px}
+  .ctrl::-webkit-scrollbar-thumb{background:#E2DACB;border-radius:3px}
+
+  .brand h1{
+    margin:0;font-size:21px;font-weight:700;letter-spacing:.02em;color:#2B332E;
+  }
+  .brand p{margin:7px 0 0;font-size:12.5px;line-height:1.7;color:#8D8778;letter-spacing:.02em}
+
+  .sec{margin-top:24px}
+  .sec-t{
+    display:flex;align-items:center;gap:8px;
+    font-size:12px;font-weight:500;letter-spacing:.18em;color:#9A9484;
+    text-transform:uppercase;margin-bottom:11px;
+  }
+  .sec-t::after{content:"";flex:1;height:1px;background:#F0EAE0}
+
+  /* 上传区 */
+  .drop{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;
+    padding:26px 16px;border-radius:16px;cursor:pointer;
+    border:1.5px dashed #CFE3D8;background:linear-gradient(180deg,#F4FBF7,#EFF8F3);
+    transition:.18s;text-align:center;
+  }
+  .drop:hover{border-color:#8FC7AE;background:linear-gradient(180deg,#EEF9F3,#E6F4ED)}
+  .drop.over{border-color:#6FBB9B;background:#E2F3EA;transform:scale(.995)}
+  .drop b{font-size:14px;font-weight:500;color:#3C6E5A}
+  .drop small{font-size:11.5px;color:#96A79E;letter-spacing:.02em}
+  .drop svg{opacity:.85}
+
+  /* 背景选择 */
+  .bgs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+  .bg-item{
+    position:relative;border-radius:11px;overflow:hidden;cursor:pointer;
+    aspect-ratio:9/16;border:2px solid transparent;transition:.16s;background:#F2EDE5;
+  }
+  .bg-item img{width:100%;height:100%;object-fit:cover;display:block}
+  .bg-item:hover{transform:translateY(-2px)}
+  .bg-item.on{border-color:#57B491;box-shadow:0 6px 16px rgba(87,180,145,.32)}
+  .bg-item.on::after{
+    content:"✓";position:absolute;right:4px;top:4px;width:15px;height:15px;border-radius:50%;
+    background:#57B491;color:#fff;font-size:10px;line-height:15px;text-align:center;
+  }
+
+  /* 格子纸选择 */
+  .papers{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+  .paper{
+    aspect-ratio:9/16;border-radius:11px;overflow:hidden;cursor:pointer;
+    border:2px solid transparent;transition:.16s;position:relative;
+    box-shadow:0 2px 8px rgba(150,140,120,.12);
+  }
+  .paper canvas{width:100%;height:100%;display:block}
+  .paper:hover{transform:translateY(-2px)}
+  .paper.on{border-color:#57B491;box-shadow:0 6px 16px rgba(87,180,145,.32)}
+  .paper.on::after{
+    content:"✓";position:absolute;right:4px;top:4px;width:15px;height:15px;border-radius:50%;
+    background:#57B491;color:#fff;font-size:10px;line-height:15px;text-align:center;
+  }
+
+  /* 速度 */
+  .seg{display:flex;background:#F3EEE5;border-radius:12px;padding:4px;gap:4px}
+  .seg button{
+    flex:1;border:0;background:transparent;padding:9px 0;border-radius:9px;
+    font-size:13px;color:#8B8474;cursor:pointer;font-family:inherit;transition:.16s;
+  }
+  .seg button.on{background:#fff;color:#2E6B55;font-weight:500;box-shadow:0 2px 8px rgba(150,140,120,.14)}
+
+  .vol{display:flex;align-items:center;gap:9px}
+  .vol input[type=range]{
+    -webkit-appearance:none;appearance:none;width:120px;height:3px;border-radius:2px;
+    background:#E6E0D4;outline:none;
+  }
+  .vol input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:14px;height:14px;border-radius:50%;
+    background:#57B491;box-shadow:0 1px 4px rgba(0,0,0,.18);cursor:pointer;
+  }
+  .vol em{font-style:normal;font-size:11.5px;color:#A9A29A;min-width:34px;text-align:right}
+
+  /* 开关 */
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .row span{font-size:13px;color:#5C665F}
+  .row em{font-style:normal;font-size:11.5px;color:#A9A29A}
+  .sw{width:44px;height:25px;border-radius:99px;background:#E2DCD0;position:relative;cursor:pointer;transition:.2s;flex:none}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.16);transition:.2s}
+  .sw.on{background:#57B491}
+  .sw.on::after{left:22px}
+
+  /* 按钮 */
+  .btns{display:flex;flex-direction:column;gap:9px}
+  .btn{
+    border:0;border-radius:12px;padding:13px 16px;font-size:13.5px;font-family:inherit;
+    cursor:pointer;transition:.16s;display:flex;align-items:center;justify-content:center;gap:7px;
+  }
+  .btn.primary{background:linear-gradient(135deg,#4FAE8B,#3C9A78);color:#fff;font-weight:500;box-shadow:0 8px 20px rgba(60,154,120,.28)}
+  .btn.primary:hover{filter:brightness(1.06);transform:translateY(-1px)}
+  .btn.rec{background:linear-gradient(135deg,#F0705F,#DE5545);color:#fff;font-weight:500;box-shadow:0 8px 20px rgba(222,85,69,.26)}
+  .btn.rec:hover{filter:brightness(1.06)}
+  .btn.stop{background:linear-gradient(135deg,#4C544F,#2F3633);color:#fff;font-weight:500;box-shadow:0 8px 20px rgba(47,54,51,.26)}
+  .btn.stop:hover{filter:brightness(1.1)}
+  .btn.ghost{background:#fff;border:1px solid #E8E1D4;color:#5C665F}
+  .btn.ghost:hover{border-color:#CFC5B3;background:#FCFAF6}
+  .btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+  .btn-row{display:flex;gap:9px}
+  .btn-row .btn{flex:1}
+  .tip{font-size:11px;line-height:1.65;color:#A9A29A;margin-top:9px;letter-spacing:.01em}
+
+  /* 相条缩略 */
+  .rail-head{display:flex;align-items:baseline;justify-content:space-between}
+  .count{font-size:11.5px;color:#A9A29A}
+  .count b{color:#3C9A78;font-size:13px}
+  .rail{
+    display:flex;gap:9px;overflow-x:auto;padding:3px 1px 8px;margin-top:10px;min-height:86px;
+  }
+  .rail::-webkit-scrollbar{height:4px}
+  .rail::-webkit-scrollbar-thumb{background:#E2DACB;border-radius:2px}
+  .rail .empty{font-size:11.5px;color:#BDB6AA;align-self:center;padding-left:2px}
+  .thumb{
+    flex:none;background:#fff;border-radius:8px;padding:4px;display:flex;flex-direction:column;gap:2px;
+    box-shadow:0 2px 8px rgba(150,140,120,.16);cursor:zoom-in;transition:.16s;border:1px solid #F1EBDF;
+  }
+  .thumb:hover{transform:translateY(-2px);box-shadow:0 6px 14px rgba(150,140,120,.24)}
+  .thumb img,.thumb video{width:44px;height:34px;object-fit:cover;border-radius:3px;display:block;background:#EFEAE1}
+
+  /* ---------- 灯箱 ---------- */
+  .lightbox{
+    position:fixed;inset:0;z-index:99;display:none;
+    align-items:center;justify-content:center;
+    background:rgba(28,30,28,.82);backdrop-filter:blur(10px);padding:24px;
+  }
+  .lightbox.on{display:flex}
+  .lb-inner{position:relative;max-width:min(92vw,780px);max-height:86vh;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .lb-media{max-width:100%;max-height:72vh;border-radius:10px;box-shadow:0 30px 80px rgba(0,0,0,.5);display:block;background:#111}
+  .lb-bar{display:flex;align-items:center;gap:10px;color:#fff}
+  .lb-bar .name{font-size:12px;opacity:.6;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-btn{
+    border:0;border-radius:9px;padding:9px 15px;font-size:12.5px;font-family:inherit;cursor:pointer;
+    background:rgba(255,255,255,.14);color:#fff;transition:.16s;
+  }
+  .lb-btn:hover{background:rgba(255,255,255,.26)}
+  .lb-nav{
+    position:absolute;top:50%;transform:translateY(-50%);
+    width:44px;height:44px;border-radius:50%;border:0;cursor:pointer;
+    background:rgba(255,255,255,.16);color:#fff;font-size:19px;line-height:1;
+    backdrop-filter:blur(4px);transition:.16s;
+  }
+  .lb-nav:hover{background:rgba(255,255,255,.32)}
+  .lightbox.strip-mode .lb-nav{display:none}
+  .lb-strip-wrap{position:relative;display:inline-block;line-height:0}
+  .lb-cell{position:absolute;border-radius:5px;cursor:zoom-in;transition:.15s}
+  .lb-cell:hover{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.85)}
+  .lb-prev{left:-58px}.lb-next{right:-58px}
+  .lb-close{
+    position:absolute;top:-46px;right:0;border:0;background:transparent;color:#fff;
+    font-size:26px;cursor:pointer;opacity:.7;line-height:1
+  }
+  .lb-close:hover{opacity:1}
+
+  @media (max-width:900px){
+    body{overflow:auto}
+    .app{flex-direction:column;height:auto;min-height:100dvh}
+    .stage{height:62dvh;flex:none;padding:10px}
+    .ctrl{width:100%;border-left:0;border-top:1px solid #EDE6DA;flex:none;padding:20px 18px 34px}
+    .lb-prev{left:4px}.lb-next{right:4px}
+  }
+</style>
+</head>
+<body>
+<div hidden aria-hidden="true">
+  <img id="tex1" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/VJZIbswuNoOORuxHBeCcyBsPnzb" alt="">
+  <img id="tex2" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/WDD4b3wbhojKIJxgBiYcZSzgnTc" alt="">
+  <img id="tex3" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/VbZDb7WJvom31PxmxITc6rSznpg" alt="">
+  <img id="tex4" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/YpQ3bKEEcoN0ooxpFMWcnbgNneb" alt="">
+  <img id="tex5" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/GvynbJIGpoXdslx0LBncfHMOnAg" alt="">
+  <img id="tex6" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ADFHbdYu9ow0hrxJrrvc0MVenbf" alt="">
+</div>
+<div class="app" id="app">
+
+  <!-- ===== 视图：舞台 ===== -->
+  <section class="stage" id="stageWrap">
+    <img class="bg-fill" id="bgFill" src="https://media.doubao.com/space/api/box/stream/download/all_by_mount_point/ZnIZbkP8WoLn1ixd2L3ciCEDnUe" alt="">
+    <div class="bg-veil"></div>
+    <canvas id="stage" width="1080" height="1920"></canvas>
+    <div class="drop-hint">松手就加入打印队列</div>
+    <div class="rec-badge" id="recBadge"><i></i><span id="recTime">00:00</span><span>录制中</span></div>
+    <div class="fs-bar">
+      <button class="btn ghost" id="fsRec">● 开始录制</button>
+      <button class="btn ghost" id="fsExit">退出全屏</button>
+    </div>
+  </section>
+
+  <!-- ===== 视图：控制面板 ===== -->
+  <aside class="ctrl">
+    <div class="brand">
+      <h1>无限打印照相馆</h1>
+      <p>上传照片和视频 → 机器一张张吐出四格相条 · 永不停机</p>
+    </div>
+
+    <div class="sec">
+      <div class="sec-t">素材</div>
+      <div class="drop" id="drop">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6FBB9B" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M3.5 15v3.5A2.5 2.5 0 0 0 6 21h12a2.5 2.5 0 0 0 2.5-2.5V15"/>
+        </svg>
+        <b>点击上传 · 或拖进来</b>
+        <small>图片 / 视频 · 数量不限</small>
+      </div>
+      <input type="file" id="fileInput" accept="image/*,video/*" multiple hidden>
+    </div>
+
+    <div class="sec">
+      <div class="sec-t">出片纸（格纹 / 布纹）</div>
+      <div class="papers" id="papers"></div>
+    </div>
+
+    <div class="sec">
+      <div class="sec-t">出片速度</div>
+      <div class="seg" id="seg">
+        <button data-s="1" class="on">慢 · 出片感</button>
+        <button data-s="1.55">标准</button>
+        <button data-s="2.4">快</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <div class="row">
+        <span>打印完自动循环</span>
+        <div class="sw on" id="loopSw"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <span>出片音效</span>
+        <div class="sw on" id="soundSw"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <span>音量</span>
+        <div class="vol">
+          <input type="range" id="volRange" min="0" max="100" value="20">
+          <em id="volVal">20%</em>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec btns">
+      <button class="btn rec" id="recBtn">● 一键下载（录制打印过程）</button>
+      <div class="btn-row">
+        <button class="btn ghost" id="fsBtn">⛶ 全屏</button>
+        <button class="btn ghost" id="clearBtn">清空素材</button>
+      </div>
+      <div class="tip" id="tipText">录制会从第一张重新开始打印，画面和出片音效一起录进视频；浏览器支持时保存 mp4，否则保存 webm（都能导入剪映）。</div>
+    </div>
+
+    <div class="sec">
+      <div class="rail-head">
+        <div class="sec-t" style="margin-bottom:6px">已打印</div>
+        <div class="count"><b id="cStrips">0</b> 条 · <b id="cPhotos">0</b> 张</div>
+      </div>
+      <div class="rail" id="rail"><span class="empty">还没出片</span></div>
+    </div>
+  </aside>
+</div>
+
+<!-- ===== 视图：灯箱 ===== -->
+<div class="lightbox" id="lightbox">
+  <div class="lb-inner">
+    <button class="lb-close" id="lbClose">✕</button>
+    <button class="lb-nav lb-prev" id="lbPrev">‹</button>
+    <button class="lb-nav lb-next" id="lbNext">›</button>
+    <div id="lbHolder"></div>
+    <div class="lb-bar">
+      <span class="name" id="lbName"></span>
+      <button class="lb-btn" id="lbDl">下载这张</button>
+      <span class="name" id="lbIdx"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  'use strict';
+
+  /* ================= 基础常量 ================= */
+  const W = 1080, H = 1920;
+  const PANEL = { x:100, y:296, w:880, h:1404 };           // 薄荷绿格子纸
+  const PANEL_BOTTOM = PANEL.y + PANEL.h;                   // 1700
+  const STRIP_W = 420;
+  const STRIP_X = (W - STRIP_W) / 2;                        // 330
+  const RAIL = 22;                                          // 胶片齿孔边
+  const F_PAD = 10;                                         // 照片与齿孔边距
+  const PHOTO_W = STRIP_W - (RAIL + F_PAD) * 2;             // 356
+  const PHOTO_H = Math.round(PHOTO_W * 0.75);               // 267
+  const GAP_P = 10;
+  const TOPPAD = 44;                                        // 片头
+  const FOOT_H = 48;
+  const STRIP_GAP = 34;
+  const SLOT = { w: 588, h: 122 };                          // 打印机整机（上下包住出片口）
+  const SLOT_Y = PANEL.y - 26;
+  const MOUTH = { w: 444, h: 18 };                          // 出片口，位于机身中线
+  const MOUTH_Y = SLOT_Y + 90;
+  const TAPE_START = MOUTH_Y + MOUTH.h - 2;
+  const MAX_PER_STRIP = 4;
+  const BASE_SPEED = 300;                                   // px/s（慢档 ~4 秒一条）
+
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+
+  const state = {
+    items: [],
+    strips: [],        // 正在带上的相条
+    queue: [],
+    current: null,
+    printing: false,
+    pauseUntil: 0,
+    feedDelay: 0,
+    tapeShift: 0,
+    shiftTarget: 0,
+    background: 0,
+    paper: 'mint',
+    speedMul: 1,       // 段控里的 0.62 会再乘
+    speedScale: 1,
+    loop: true,
+    stripNo: 0,
+    history: [],
+    hitRects: [],
+    stripRects: [],
+    pendingShift: false,
+    hasPrinted: false
+  };
+
+  // 背景固定（不给用户选）：直接用铺满层的这张
+  const bgFillEl = document.getElementById('bgFill');
+  bgFillEl.crossOrigin = 'anonymous';
+  const bgImgs = [bgFillEl];
+
+  // 布纹纸样图（静态放在页面里，避免发布后裂图）
+  const texEls = {};
+  ['tex1','tex2','tex3','tex4','tex5','tex6'].forEach(function(id){
+    const el = document.getElementById(id);
+    if(el){
+      el.crossOrigin = 'anonymous';
+      texEls[id] = el;
+      if(!el.complete || !el.naturalWidth) el.addEventListener('load', function(){ buildPaperThumbs(); });
+    }
+  });
+
+  /* ================= 工具 ================= */
+  function roundRect(c, x, y, w, h, r){
+    r = Math.min(r, w/2, h/2);
+    c.beginPath();
+    c.moveTo(x+r, y);
+    c.arcTo(x+w, y, x+w, y+h, r);
+    c.arcTo(x+w, y+h, x, y+h, r);
+    c.arcTo(x, y+h, x, y, r);
+    c.arcTo(x, y, x+w, y, r);
+    c.closePath();
+  }
+
+  function stripH(n){
+    return TOPPAD + n * PHOTO_H + Math.max(0, n - 1) * GAP_P + FOOT_H;
+  }
+
+  function mediaSize(el){
+    return {
+      w: el.videoWidth || el.naturalWidth || el.width || 0,
+      h: el.videoHeight || el.naturalHeight || el.height || 0
+    };
+  }
+
+  function drawCover(c, el, x, y, w, h, r){
+    const s = mediaSize(el);
+    c.save();
+    roundRect(c, x, y, w, h, r || 2);
+    c.clip();
+    if(!s.w || !s.h){
+      c.fillStyle = '#EDE7DC';
+      c.fillRect(x, y, w, h);
+      c.fillStyle = 'rgba(140,136,124,0.75)';
+      c.font = '400 22px "Noto Sans SC", sans-serif';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillText(el.tagName === 'VIDEO' ? '视频解码中 / 不支持' : '加载中', x + w/2, y + h/2);
+      c.restore();
+      return;
+    }
+    const scale = Math.max(w / s.w, h / s.h);
+    const sw = w / scale, sh = h / scale;
+    const sx = (s.w - sw) / 2, sy = (s.h - sh) / 2;
+    try { c.drawImage(el, sx, sy, sw, sh, x, y, w, h); } catch(e){}
+    c.restore();
+  }
+
+  /* ================= 格子纸（可选纸样） ================= */
+  const PAPERS = [
+    { id:'mint',   name:'薄荷格',   base:'#CFE6D9', band:'rgba(255,255,255,0.40)' },
+    { id:'cream',  name:'奶油格',   base:'#F2E7D5', band:'rgba(255,255,255,0.55)' },
+    { id:'fog',    name:'雾蓝格',   base:'#D6E3E9', band:'rgba(255,255,255,0.48)' },
+    { id:'oat',    name:'燕麦格',   base:'#E6DAC5', band:'rgba(255,255,255,0.44)' },
+    { id:'ash',    name:'烟灰格',   base:'#DBDBD4', band:'rgba(255,255,255,0.46)' },
+    { id:'dotpink',name:'奶油粉波点', base:'#F7E9E7', tex:'tex4' },
+    { id:'dotrose',name:'藕粉波点',  base:'#EFDCD6', tex:'tex5' },
+    { id:'dotwhite',name:'本白波点', base:'#FBF7F2', tex:'tex6' },
+    { id:'linen',  name:'燕麦麻布', base:'#D9D2C3', tex:'tex1' },
+    { id:'cotton', name:'本白棉布', base:'#F3F1E9', tex:'tex2' },
+    { id:'flax',   name:'浅灰亚麻', base:'#D0D1CE', tex:'tex3' }
+  ];
+  const paperCache = {};
+
+  function paintGingham(g, w, h, base, band, step, bw, lineStep){
+    g.fillStyle = base;
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = band;
+    for(let x = 0; x < w; x += step) g.fillRect(x, 0, bw, h);
+    for(let y = 0; y < h; y += step) g.fillRect(0, y, w, bw);
+    g.strokeStyle = 'rgba(255,255,255,0.20)';
+    g.lineWidth = 1;
+    for(let x = 0.5; x < w; x += lineStep){ g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
+    for(let y = 0.5; y < h; y += lineStep){ g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  }
+
+  function paperById(id){
+    for(let i = 0; i < PAPERS.length; i++) if(PAPERS[i].id === id) return PAPERS[i];
+    return PAPERS[0];
+  }
+
+  function paperPattern(id){
+    if(paperCache[id]) return paperCache[id];
+    const p = paperById(id);
+    const T = 240;
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = T;
+    paintGingham(tile.getContext('2d'), T, T, p.base, p.band, 40, 21, 14);
+    paperCache[id] = ctx.createPattern(tile, 'repeat');
+    return paperCache[id];
+  }
+
+  function buildPaperThumbs(){
+    const box = document.getElementById('papers');
+    box.innerHTML = '';
+    PAPERS.forEach(function(p, i){
+      const d = document.createElement('div');
+      d.className = 'paper' + (p.id === state.paper ? ' on' : '');
+      d.dataset.p = p.id;
+      d.title = p.name;
+      const c = document.createElement('canvas');
+      c.width = 72; c.height = 128;
+      const g2 = c.getContext('2d');
+      const tex = p.tex ? texEls[p.tex] : null;
+      if(tex && mediaSize(tex).w){
+        drawCover(g2, tex, 0, 0, 72, 128, 0);
+      } else {
+        paintGingham(g2, 72, 128, p.base, p.band, 12, 6, 4.5);
+      }
+      d.appendChild(c);
+      box.appendChild(d);
+    });
+  }
+
+  /* ================= 绘制：标题 ================= */
+  function drawTitle(){
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // 小标
+    ctx.font = '500 24px "Noto Sans SC", sans-serif';
+    ctx.fillStyle = 'rgba(90,100,94,0.55)';
+    const kicker = 'P H O T O   B O O T H';
+    ctx.fillText(kicker, W/2, 74);
+
+    // 铬金属字
+    const txt = 'ART PRINTER';
+    const cx = W/2, cy = 214, size = 128;
+    ctx.font = '400 ' + size + 'px Anton, Impact, "Arial Black", sans-serif';
+
+    for(let i = 10; i >= 1; i--){
+      ctx.fillStyle = 'rgba(112,120,130,' + (0.10 + 0.028 * i) + ')';
+      ctx.fillText(txt, cx, cy + i * 1.1);
+    }
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 9;
+    ctx.strokeStyle = 'rgba(64,72,82,0.88)';
+    ctx.strokeText(txt, cx, cy);
+
+    const g = ctx.createLinearGradient(0, cy - size*0.55, 0, cy + size*0.55);
+    g.addColorStop(0.00, '#ffffff');
+    g.addColorStop(0.28, '#dbe2ea');
+    g.addColorStop(0.47, '#ffffff');
+    g.addColorStop(0.52, '#8e97a3');
+    g.addColorStop(0.72, '#f7fafc');
+    g.addColorStop(1.00, '#c6ced8');
+    ctx.fillStyle = g;
+    ctx.fillText(txt, cx, cy);
+
+    ctx.restore();
+  }
+
+  /* ================= 绘制：纸 + 打印口 ================= */
+  function drawPanel(){
+    const paper = paperById(state.paper);
+    ctx.save();
+    ctx.shadowColor = 'rgba(90,80,60,0.30)';
+    ctx.shadowBlur = 44;
+    ctx.shadowOffsetY = 16;
+    ctx.fillStyle = paper.base;
+    roundRect(ctx, PANEL.x, PANEL.y, PANEL.w, PANEL.h, 22);
+    ctx.fill();
+    ctx.restore();
+
+    ctx.save();
+    roundRect(ctx, PANEL.x, PANEL.y, PANEL.w, PANEL.h, 22);
+    ctx.clip();
+    const texImg = paper.tex ? texEls[paper.tex] : null;
+    if(texImg && mediaSize(texImg).w){
+      drawCover(ctx, texImg, PANEL.x, PANEL.y, PANEL.w, PANEL.h, 0);
+      // 布面提亮一点点，别压住胶片
+      ctx.fillStyle = 'rgba(255,255,255,0.10)';
+      ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+    } else {
+      ctx.fillStyle = paperPattern(state.paper);
+      ctx.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+    }
+
+    // 纸边（布纹纸弱化一点，不然像贴了白边框）
+    ctx.strokeStyle = texImg ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 3;
+    roundRect(ctx, PANEL.x + 1.5, PANEL.y + 1.5, PANEL.w - 3, PANEL.h - 3, 21);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPrinterBody(){
+    const bx = W/2 - SLOT.w/2, by = SLOT_Y, bw = SLOT.w, bh = SLOT.h;
+
+    // 机身落影
+    ctx.save();
+    ctx.shadowColor = 'rgba(35,45,40,0.34)';
+    ctx.shadowBlur = 26;
+    ctx.shadowOffsetY = 10;
+    const g = ctx.createLinearGradient(0, by, 0, by + bh);
+    g.addColorStop(0.00, '#ffffff');
+    g.addColorStop(0.12, '#f9fbfa');
+    g.addColorStop(0.46, '#e8eceb');
+    g.addColorStop(0.78, '#d4d9d8');
+    g.addColorStop(0.94, '#c7cccc');
+    g.addColorStop(1.00, '#eef1f0');
+    ctx.fillStyle = g;
+    roundRect(ctx, bx, by, bw, bh, 10);
+    ctx.fill();
+    ctx.restore();
+
+    // 机身描边
+    ctx.strokeStyle = 'rgba(112,120,118,0.5)';
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, bx + 0.7, by + 0.7, bw - 1.4, bh - 1.4, 9.6);
+    ctx.stroke();
+
+    // 面板内圈高光（倒角）
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.lineWidth = 2;
+    roundRect(ctx, bx + 7, by + 6, bw - 14, bh - 12, 7);
+    ctx.stroke();
+
+    // 四角螺丝
+    [[bx + 15, by + 15], [bx + bw - 15, by + 15], [bx + 15, by + bh - 15], [bx + bw - 15, by + bh - 15]].forEach(function(pt){
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 4.6, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(150,158,156,0.55)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(96,104,102,0.55)';
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(pt[0] - 1, pt[1] - 1, 1.1, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fill();
+    });
+
+    // 出片口上下两侧的机身边：上边一块压深，做出“机身包住口”的立体
+    const tg = ctx.createLinearGradient(0, MOUTH_Y - 34, 0, MOUTH_Y);
+    tg.addColorStop(0, 'rgba(120,130,128,0)');
+    tg.addColorStop(1, 'rgba(120,130,128,0.20)');
+    ctx.fillStyle = tg;
+    ctx.fillRect(bx + 12, MOUTH_Y - 34, bw - 24, 34);
+
+    // 下唇（胶片从这里冒出来）
+    const bg = ctx.createLinearGradient(0, MOUTH_Y + MOUTH.h, 0, by + bh);
+    bg.addColorStop(0, 'rgba(150,158,156,0.28)');
+    bg.addColorStop(1, 'rgba(150,158,156,0.05)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(bx + 12, MOUTH_Y + MOUTH.h, bw - 24, by + bh - MOUTH_Y - MOUTH.h - 6);
+  }
+
+  function drawPrinterMouth(){
+    const mx = W/2 - MOUTH.w/2, my = MOUTH_Y, mw = MOUTH.w, mh = MOUTH.h;
+
+    // 出片口（黑口）
+    const mg = ctx.createLinearGradient(0, my, 0, my + mh);
+    mg.addColorStop(0.00, '#2c2f2c');
+    mg.addColorStop(0.26, '#080a08');
+    mg.addColorStop(0.70, '#000000');
+    mg.addColorStop(1.00, '#3a3f3a');
+    ctx.fillStyle = mg;
+    roundRect(ctx, mx, my, mw, mh, 8);
+    ctx.fill();
+
+    // 口沿高光（金属倒角）
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 1.2;
+    roundRect(ctx, mx + 0.6, my - 1.2, mw - 1.2, mh + 2, 8);
+    ctx.stroke();
+
+    // 胶片出口的暗影（胶片就像从里面种出来的）
+    const sg = ctx.createLinearGradient(0, my + mh, 0, my + mh + 54);
+    sg.addColorStop(0, 'rgba(10,14,10,0.45)');
+    sg.addColorStop(0.35, 'rgba(10,14,10,0.18)');
+    sg.addColorStop(1, 'rgba(10,14,10,0)');
+    ctx.fillStyle = sg;
+    ctx.fillRect(STRIP_X - 6, my + mh, STRIP_W + 12, 54);
+  }
+
+  /* ================= 绘制：胶片相条 ================= */
+  function drawStrip(s, now){
+    const reveal = Math.min(s.revealed, s.h);
+    if(reveal <= 0.5) return;
+    const y = s.base - state.tapeShift;
+    if(y > PANEL_BOTTOM + 40) return;
+
+    const px0 = STRIP_X + RAIL + F_PAD;   // 照片左边
+    const py0 = y + TOPPAD;
+    const innerW = STRIP_W - RAIL * 2;
+
+    ctx.save();
+    // 只画已吐出的部分
+    ctx.beginPath();
+    ctx.rect(STRIP_X - 30, y, STRIP_W + 60, reveal);
+    ctx.clip();
+
+    // 胶片底
+    ctx.save();
+    ctx.shadowColor = 'rgba(30,34,30,0.38)';
+    ctx.shadowBlur = 24;
+    ctx.shadowOffsetY = 9;
+    ctx.fillStyle = '#201E1C';
+    roundRect(ctx, STRIP_X, y, STRIP_W, s.h, 5);
+    ctx.fill();
+    ctx.restore();
+
+    // 胶片两侧的柔光
+    ctx.save();
+    roundRect(ctx, STRIP_X, y, STRIP_W, s.h, 5);
+    ctx.clip();
+    const fg = ctx.createLinearGradient(STRIP_X, 0, STRIP_X + STRIP_W, 0);
+    fg.addColorStop(0.00, 'rgba(255,255,255,0.07)');
+    fg.addColorStop(0.10, 'rgba(0,0,0,0.16)');
+    fg.addColorStop(0.90, 'rgba(0,0,0,0.16)');
+    fg.addColorStop(1.00, 'rgba(255,255,255,0.06)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(STRIP_X, y, STRIP_W, s.h);
+    ctx.restore();
+
+    // 齿孔
+    ctx.save();
+    ctx.fillStyle = 'rgba(240,238,231,0.26)';
+    for(let hy = y + TOPPAD - 14; hy < y + s.h - 10; hy += 26){
+      roundRect(ctx, STRIP_X + RAIL/2 - 4.5, hy, 9, 13, 2.5);
+      ctx.fill();
+      roundRect(ctx, STRIP_X + STRIP_W - RAIL/2 - 4.5, hy, 9, 13, 2.5);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 片头字
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.font = '500 14px "Playfair Display", "Noto Sans SC", serif';
+    ctx.fillStyle = 'rgba(244,241,234,0.55)';
+    ctx.textAlign = 'left';
+    ctx.fillText('photobooth', STRIP_X + RAIL, y + TOPPAD/2);
+    ctx.textAlign = 'right';
+    ctx.fillText('No.' + String(s.no).padStart(2, '0'), STRIP_X + STRIP_W - RAIL, y + TOPPAD/2);
+    ctx.restore();
+
+    // 整条命中区（点胶片空白/片头片尾 → 预览整条）
+    const sy0 = Math.max(y, TAPE_START - 1);
+    if(y + reveal > sy0 + 6){
+      state.stripRects.push({
+        x: STRIP_X, y: sy0, w: STRIP_W,
+        h: Math.min(y + reveal, PANEL_BOTTOM) - sy0,
+        no: s.no
+      });
+    }
+
+    // 每一格
+    s.items.forEach(function(item, i){
+      const py = py0 + i * (PHOTO_H + GAP_P);
+      if(py > PANEL_BOTTOM + 80) return;
+
+      // 胶片格边框（浅色细线）
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px0 - 1.5, py - 1.5, PHOTO_W + 3, PHOTO_H + 3);
+      ctx.restore();
+
+      drawCover(ctx, item.el, px0, py, PHOTO_W, PHOTO_H, 1.5);
+
+      // 帧号
+      ctx.save();
+      ctx.font = 'italic 600 30px "Playfair Display", serif';
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.shadowColor = 'rgba(0,0,0,0.55)';
+      ctx.shadowBlur = 7;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(String(i + 1), px0 + PHOTO_W - 12, py + PHOTO_H - 10);
+      ctx.restore();
+
+      // 命中区（只算可见部分）
+      const vy = Math.max(py, y);
+      const vh = Math.min(py + PHOTO_H, y + reveal) - vy;
+      if(vh > 8 && vy < PANEL_BOTTOM){
+        state.hitRects.push({
+          x: px0, y: vy, w: PHOTO_W,
+          h: Math.min(vh, PANEL_BOTTOM - vy),
+          gid: item.gid
+        });
+      }
+    });
+
+    // 片尾
+    const fy = y + s.h - FOOT_H / 2 - 2;
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.font = 'italic 500 18px "Playfair Display", serif';
+    ctx.fillStyle = 'rgba(240,237,230,0.5)';
+    ctx.textAlign = 'left';
+    ctx.fillText('auto print', STRIP_X + RAIL, fy);
+    ctx.textAlign = 'right';
+    ctx.fillText(stamp(), STRIP_X + STRIP_W - RAIL, fy);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
+  let STAMP = '';
+  function stamp(){
+    const d = new Date();
+    const p = function(n){ return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '.' + p(d.getMonth()+1) + '.' + p(d.getDate());
+  }
+
+  /* ================= 绘制：空状态 & 页脚 ================= */
+  function drawEmpty(){
+    if(state.items.length) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(74,110,95,0.55)';
+    ctx.font = '500 34px "Noto Sans SC", sans-serif';
+    ctx.fillText('把照片或视频拖进来', W/2, PANEL.y + PANEL.h/2 - 26);
+    ctx.font = '400 24px "Noto Sans SC", sans-serif';
+    ctx.fillStyle = 'rgba(74,110,95,0.40)';
+    ctx.fillText('机器会自动一张张打印', W/2, PANEL.y + PANEL.h/2 + 24);
+    ctx.restore();
+  }
+
+  function drawFooter(){
+    ctx.save();
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.font = '400 23px "Noto Sans SC", sans-serif';
+    ctx.shadowColor = 'rgba(255,255,255,0.85)';
+    ctx.shadowBlur = 8;
+    ctx.fillStyle = 'rgba(72,80,74,0.62)';
+    ctx.fillText('点照片看单张 · 点胶片看整条 · 上传后自动打印', W/2, PANEL_BOTTOM + 62);
+
+    ctx.textAlign = 'left';
+    ctx.font = '400 18px "Noto Sans SC", sans-serif';
+    ctx.fillStyle = 'rgba(72,80,74,0.45)';
+    ctx.fillText('by 手搓教学工具小助理', 108, H - 46);
+
+    ctx.textAlign = 'right';
+    ctx.fillText(state.hasPrinted ? ('已打印 ' + state.history.length + ' 条') : '待机中', W - 108, H - 46);
+    ctx.restore();
+  }
+
+  /* ================= 主渲染 ================= */
+  function draw(now){
+    state.hitRects = [];
+    state.stripRects = [];
+    ctx.clearRect(0, 0, W, H);
+    drawTitle();
+    drawPanel();
+    drawPrinterBody();
+
+    ctx.save();
+    roundRect(ctx, PANEL.x + 2, PANEL.y + 2, PANEL.w - 4, PANEL.h - 4, 20);
+    ctx.clip();
+    // 相条只在出片口以下可见（卷纸时不会从纸顶冒出来）
+    const tapeTop = TAPE_START - 1;
+    ctx.beginPath();
+    ctx.rect(PANEL.x, tapeTop, PANEL.w, PANEL_BOTTOM - tapeTop);
+    ctx.clip();
+    for(let i = 0; i < state.strips.length; i++) drawStrip(state.strips[i], now);
+    drawEmpty();
+    // 纸面上沿的浅浅阴影（相条由此滑出）
+    const fg = ctx.createLinearGradient(0, PANEL.y, 0, PANEL.y + 26);
+    fg.addColorStop(0, 'rgba(120,150,135,0.16)');
+    fg.addColorStop(1, 'rgba(120,150,135,0)');
+    ctx.fillStyle = fg;
+    ctx.fillRect(PANEL.x, PANEL.y + 10, PANEL.w, 26);
+    ctx.restore();
+
+    drawPrinterMouth();
+    drawFooter();
+
+    // 视频播放管理
+    syncVideos();
+
+    // 录制时把“背景 + 画面”合成为导出帧
+    if(recorder) composeFrame();
+  }
+
+  /* ================= 录制合成（背景铺满 1080x1920） ================= */
+  let recCanvas = null, recCtx = null;
+  function composeFrame(){
+    if(!recCanvas){
+      recCanvas = document.createElement('canvas');
+      recCanvas.width = W;
+      recCanvas.height = H;
+      recCtx = recCanvas.getContext('2d');
+    }
+    const img = bgImgs[state.background];
+    const sz = mediaSize(img);
+    recCtx.clearRect(0, 0, W, H);
+    if(sz.w && sz.h){
+      const sc = Math.max(W / sz.w, H / sz.h);
+      recCtx.drawImage(img, (W - sz.w*sc)/2, (H - sz.h*sc)/2, sz.w*sc, sz.h*sc);
+    } else {
+      recCtx.fillStyle = '#EDE8E0';
+      recCtx.fillRect(0, 0, W, H);
+    }
+    const vg = recCtx.createRadialGradient(W/2, H*0.42, H*0.25, W/2, H*0.5, H*0.85);
+    vg.addColorStop(0, 'rgba(255,255,255,0.08)');
+    vg.addColorStop(1, 'rgba(70,64,52,0.14)');
+    recCtx.fillStyle = vg;
+    recCtx.fillRect(0, 0, W, H);
+    recCtx.drawImage(canvas, 0, 0);
+  }
+
+  function syncVideos(){
+    const visible = {};
+    for(const s of state.strips){
+      const y = s.base - state.tapeShift;
+      if(y + s.h < PANEL.y - 10 || y > PANEL_BOTTOM) continue;
+      for(const it of s.items){
+        if(it.type === 'video') visible[it.gid] = true;
+      }
+    }
+    for(const it of state.items){
+      if(it.type !== 'video') continue;
+      const el = it.el;
+      if(visible[it.gid]){
+        if(el.paused){ const p = el.play(); if(p && p.catch) p.catch(function(){}); }
+      } else if(!el.paused){
+        el.pause();
+      }
+    }
+  }
+
+  /* ================= 出片音效（Web Audio 合成） ================= */
+  const Sound = {
+    on: true, ctx: null, master: null, vol: null, volume: 0.2,
+    humGain: null, rubGain: null, noiseBuf: null, tickAcc: 0,
+
+    ensure: function(){
+      if(this.ctx){
+        if(this.ctx.state === 'suspended') this.ctx.resume();
+        return;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return;
+      const c = new AC();
+      this.ctx = c;
+
+      const master = c.createGain();
+      master.gain.value = 1.0;
+      this.master = master;
+
+      // 扬声器音量（默认 20%）；录制直接从 master 取满电平，导出不会被压小声
+      const vol = c.createGain();
+      vol.gain.value = this.volume;
+      master.connect(vol);
+      vol.connect(c.destination);
+      this.vol = vol;
+
+      const len = Math.floor(c.sampleRate * 2);
+      const buf = c.createBuffer(1, len, c.sampleRate);
+      const d = buf.getChannelData(0);
+      for(let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.noiseBuf = buf;
+
+      // 电机嗡鸣
+      const hum = c.createGain();
+      hum.gain.value = 0;
+      hum.connect(master);
+      this.humGain = hum;
+      const lp = c.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 760; lp.Q.value = 1.2;
+      lp.connect(hum);
+      const o1 = c.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 57; o1.connect(lp);
+      const o2 = c.createOscillator(); o2.type = 'square'; o2.frequency.value = 114;
+      const o2g = c.createGain(); o2g.gain.value = 0.28; o2.connect(o2g); o2g.connect(lp);
+      o1.start(); o2.start();
+
+      // 走纸摩擦
+      const rub = c.createGain();
+      rub.gain.value = 0;
+      rub.connect(master);
+      this.rubGain = rub;
+      const ns = c.createBufferSource(); ns.buffer = buf; ns.loop = true;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1900; bp.Q.value = 0.8;
+      ns.connect(bp); bp.connect(rub); ns.start();
+    },
+
+    start: function(){
+      if(!this.on) return;
+      this.ensure();
+      if(!this.ctx) return;
+      const t = this.ctx.currentTime;
+      this.humGain.gain.cancelScheduledValues(t);
+      this.humGain.gain.setTargetAtTime(0.125, t, 0.07);
+      this.rubGain.gain.cancelScheduledValues(t);
+      this.rubGain.gain.setTargetAtTime(0.062, t, 0.09);
+      this.tickAcc = 0;
+    },
+
+    stop: function(){
+      if(!this.ctx) return;
+      const t = this.ctx.currentTime;
+      this.humGain.gain.setTargetAtTime(0.0, t, 0.10);
+      this.rubGain.gain.setTargetAtTime(0.0, t, 0.10);
+    },
+
+    tick: function(dt){
+      if(!this.on || !this.ctx) return;
+      this.tickAcc += dt;
+      const step = 1 / 15;
+      while(this.tickAcc >= step){
+        this.tickAcc -= step;
+        this._click();
+      }
+    },
+
+    _click: function(){
+      const c = this.ctx, t = c.currentTime;
+      const src = c.createBufferSource(); src.buffer = this.noiseBuf;
+      const hp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.055 + Math.random() * 0.022, t + 0.002);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.045);
+      src.connect(hp); hp.connect(g); g.connect(this.master);
+      src.start(t); src.stop(t + 0.07);
+    },
+
+    thunk: function(){
+      if(!this.on || !this.ctx) return;
+      const c = this.ctx, t = c.currentTime;
+      const o = c.createOscillator(); o.type = 'sine';
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(56, t + 0.16);
+      const g = c.createGain();
+      g.gain.setValueAtTime(0.15, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.24);
+
+      const src = c.createBufferSource(); src.buffer = this.noiseBuf;
+      const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1500; bp.Q.value = 1.2;
+      const g2 = c.createGain();
+      g2.gain.setValueAtTime(0.09, t);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+      src.connect(bp); bp.connect(g2); g2.connect(this.master);
+      src.start(t); src.stop(t + 0.13);
+    },
+
+    setVolume: function(v){
+      this.volume = Math.max(0, Math.min(1, v));
+      if(this.vol) this.vol.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.03);
+    },
+
+    setOn: function(v){
+      this.on = v;
+      if(v){ this.ensure(); }
+      else { this.stop(); }
+    }
+  };
+
+  /* ================= 打印逻辑 ================= */
+  function refillQueue(){
+    if(!state.loop || !state.items.length) return;
+    state.queue = state.items.slice();
+  }
+
+  function beginStrip(){
+    const batch = [];
+    while(batch.length < MAX_PER_STRIP){
+      if(!state.queue.length) refillQueue();
+      if(!state.queue.length) break;
+      batch.push(state.queue.shift());
+    }
+    if(!batch.length) return false;
+
+    const last = state.strips[state.strips.length - 1];
+    const base = last ? last.base + last.h + STRIP_GAP : TAPE_START;
+
+    const s = {
+      items: batch,
+      h: stripH(batch.length),
+      base: base,
+      revealed: 0,
+      no: ++state.stripNo
+    };
+    state.strips.push(s);
+    state.current = s;
+    state.printing = true;
+    state.feedDelay = state.strips.length > 1 ? 0.42 : 0.15;
+    Sound.start();
+    return true;
+  }
+
+  function completeStrip(s){
+    s.revealed = s.h;
+    Sound.stop();
+    Sound.thunk();
+    state.printing = false;
+    state.current = null;
+    state.hasPrinted = true;
+    state.history.push(s);
+    state.pauseUntil = performance.now() + 1000 / (state.speedMul * state.speedScale);
+    addRailItem(s);
+    updateCount();
+    // 清掉早已滑出纸面的相条，保持数组精简
+    state.strips = state.strips.filter(function(st){
+      return (st.base - state.tapeShift) + st.h > PANEL.y - 200;
+    });
+  }
+
+  function update(dt, now){
+    // 位移缓动
+    state.tapeShift += (state.shiftTarget - state.tapeShift) * Math.min(1, dt * 7);
+
+    if(state.printing && state.current){
+      const settled = Math.abs(state.shiftTarget - state.tapeShift) < 1.5;
+      if(state.feedDelay > 0){
+        state.feedDelay -= dt;
+      } else if(!settled){
+        // 等胶片卷到位再开始吐片
+      } else {
+        const s = state.current;
+        const speed = BASE_SPEED * state.speedMul * state.speedScale;
+        const jitter = 1 + 0.055 * Math.sin(now / 130) + 0.02 * Math.sin(now / 37);
+        s.revealed += speed * jitter * dt;
+        Sound.tick(dt);
+        if(s.revealed >= s.h) completeStrip(s);
+      }
+    } else if(state.items.length && now >= state.pauseUntil){
+      if(state.pendingShift){
+        // 等胶片卷到位，再吐出下一条
+        if(Math.abs(state.shiftTarget - state.tapeShift) < 1.5){
+          state.pendingShift = false;
+          beginStrip();
+        }
+      } else if(state.strips.length && (state.loop || state.queue.length)){
+        // 停顿看完，把上一条往上卷走出片口
+        const last = state.strips[state.strips.length - 1];
+        state.shiftTarget = last.base + last.h + STRIP_GAP - TAPE_START;
+        state.pendingShift = true;
+      } else {
+        beginStrip();
+      }
+    }
+  }
+
+  /* ================= 主循环 ================= */
+  let lastT = performance.now();
+  function loop(now){
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    update(dt, now);
+    draw(now);
+    requestAnimationFrame(loop);
+  }
+
+  /* ================= 素材加载 ================= */
+  function addFiles(files){
+    const arr = Array.prototype.slice.call(files).filter(function(f){
+      return f.type.indexOf('image/') === 0 || f.type.indexOf('video/') === 0;
+    });
+    arr.sort(function(a, b){ return a.name.localeCompare(b.name, 'zh-Hans-CN', {numeric:true}); });
+    if(!arr.length) return;
+
+    const wasIdle = !state.printing && !state.strips.length;
+
+    arr.forEach(function(f){
+      const url = URL.createObjectURL(f);
+      if(f.type.indexOf('video/') === 0){
+        const v = document.createElement('video');
+        v.src = url;
+        v.muted = true;
+        v.loop = true;
+        v.playsInline = true;
+        v.preload = 'auto';
+        v.setAttribute('playsinline', '');
+        const item = { type:'video', el:v, url:url, name:f.name, gid:state.items.length, poster:'' };
+        state.items.push(item);
+        state.queue.push(item);
+        makePoster(v, item);
+      } else {
+        const img = new Image();
+        img.src = url;
+        const item = { type:'image', el:img, url:url, name:f.name, gid:state.items.length };
+        state.items.push(item);
+        state.queue.push(item);
+      }
+    });
+
+    if(wasIdle) state.pauseUntil = performance.now() + 380;
+    updateCount();
+  }
+
+  function makePoster(video, item){
+    function grab(){
+      try{
+        const c = document.createElement('canvas');
+        c.width = 88; c.height = 68;
+        c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+        item.poster = c.toDataURL('image/jpeg', 0.8);
+      }catch(e){}
+    }
+    video.addEventListener('loadeddata', function(){
+      grab();
+      if(item.railImg) item.railImg.src = item.poster || '';
+    }, { once:true });
+  }
+
+  /* ================= 侧栏 / 缩略条 ================= */
+  const rail = document.getElementById('rail');
+  const cStrips = document.getElementById('cStrips');
+  const cPhotos = document.getElementById('cPhotos');
+
+  function cleanRail(){
+    rail.innerHTML = '<span class="empty">还没出片</span>';
+  }
+
+  function addRailItem(s){
+    if(rail.querySelector('.empty')) rail.innerHTML = '';
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.title = '第 ' + s.no + ' 条 · 点击查看';
+    s.items.forEach(function(it){
+      const e = document.createElement('img');
+      e.alt = it.name || '';
+      if(it.type === 'image'){
+        e.src = it.url;
+      } else if(it.poster){
+        e.src = it.poster;
+      } else {
+        e.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" width="44" height="34"><rect width="44" height="34" fill="#E8E2D7"/><path d="M17 11l11 6-11 6z" fill="#B7AFA0"/></svg>');
+        it.railImg = e;
+      }
+      d.appendChild(e);
+    });
+    d.addEventListener('click', function(){
+      openStripPreview(s.no);
+    });
+    rail.appendChild(d);
+    rail.scrollLeft = rail.scrollWidth;
+  }
+
+  function updateCount(){
+    cStrips.textContent = state.history.length;
+    cPhotos.textContent = state.history.reduce(function(a, s){ return a + s.items.length; }, 0);
+  }
+
+  /* ================= 灯箱 ================= */
+  const lightbox = document.getElementById('lightbox');
+  const lbHolder = document.getElementById('lbHolder');
+  const lbName = document.getElementById('lbName');
+  const lbIdx = document.getElementById('lbIdx');
+  const lbDl = document.getElementById('lbDl');
+  let lbGid = -1;
+
+  function openLightbox(gid){
+    if(gid < 0 || gid >= state.items.length) return;
+    lightbox.classList.remove('strip-mode');
+    lbGid = gid;
+    const it = state.items[gid];
+    lbHolder.innerHTML = '';
+    let node;
+    if(it.type === 'video'){
+      node = document.createElement('video');
+      node.src = it.url;
+      node.controls = true;
+      node.autoplay = true;
+      node.loop = true;
+      node.muted = true;
+      node.playsInline = true;
+      node.className = 'lb-media';
+      const p = node.play(); if(p && p.catch) p.catch(function(){});
+    } else {
+      node = document.createElement('img');
+      node.src = it.url;
+      node.className = 'lb-media';
+    }
+    lbHolder.appendChild(node);
+    lbName.textContent = it.name || '';
+    lbDl.textContent = '下载这张';
+    lbIdx.textContent = (gid + 1) + ' / ' + state.items.length;
+    lbDl.onclick = function(){
+      const a = document.createElement('a');
+      a.href = it.url;
+      a.download = it.name || ('photo-' + (gid+1));
+      a.click();
+    };
+    lightbox.classList.add('on');
+  }
+  function renderStripCanvas(s){
+    const k = 1.5;
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(STRIP_W * k);
+    cv.height = Math.round(s.h * k);
+    const c = cv.getContext('2d');
+    c.scale(k, k);
+
+    c.fillStyle = '#201E1C';
+    roundRect(c, 0, 0, STRIP_W, s.h, 5);
+    c.fill();
+
+    const fg = c.createLinearGradient(0, 0, STRIP_W, 0);
+    fg.addColorStop(0.00, 'rgba(255,255,255,0.07)');
+    fg.addColorStop(0.10, 'rgba(0,0,0,0.16)');
+    fg.addColorStop(0.90, 'rgba(0,0,0,0.16)');
+    fg.addColorStop(1.00, 'rgba(255,255,255,0.06)');
+    c.fillStyle = fg;
+    c.fillRect(0, 0, STRIP_W, s.h);
+
+    c.fillStyle = 'rgba(240,238,231,0.26)';
+    for(let hy = TOPPAD - 14; hy < s.h - 10; hy += 26){
+      roundRect(c, RAIL/2 - 4.5, hy, 9, 13, 2.5); c.fill();
+      roundRect(c, STRIP_W - RAIL/2 - 4.5, hy, 9, 13, 2.5); c.fill();
+    }
+
+    c.textBaseline = 'middle';
+    c.font = '500 14px "Playfair Display", "Noto Sans SC", serif';
+    c.fillStyle = 'rgba(244,241,234,0.55)';
+    c.textAlign = 'left';
+    c.fillText('photobooth', RAIL, TOPPAD/2);
+    c.textAlign = 'right';
+    c.fillText('No.' + String(s.no).padStart(2, '0'), STRIP_W - RAIL, TOPPAD/2);
+
+    const px0 = RAIL + F_PAD;
+    s.items.forEach(function(item, i){
+      const py = TOPPAD + i * (PHOTO_H + GAP_P);
+      c.strokeStyle = 'rgba(255,255,255,0.10)';
+      c.lineWidth = 1;
+      c.strokeRect(px0 - 1.5, py - 1.5, PHOTO_W + 3, PHOTO_H + 3);
+      drawCover(c, item.el, px0, py, PHOTO_W, PHOTO_H, 1.5);
+      c.font = 'italic 600 30px "Playfair Display", serif';
+      c.fillStyle = 'rgba(255,255,255,0.92)';
+      c.shadowColor = 'rgba(0,0,0,0.55)';
+      c.shadowBlur = 7;
+      c.textAlign = 'right';
+      c.textBaseline = 'bottom';
+      c.fillText(String(i + 1), px0 + PHOTO_W - 12, py + PHOTO_H - 10);
+      c.shadowBlur = 0;
+    });
+
+    const fy = s.h - FOOT_H/2 - 2;
+    c.textBaseline = 'middle';
+    c.font = 'italic 500 18px "Playfair Display", serif';
+    c.fillStyle = 'rgba(240,237,230,0.5)';
+    c.textAlign = 'left';
+    c.fillText('auto print', RAIL, fy);
+    c.textAlign = 'right';
+    c.fillText(stamp(), STRIP_W - RAIL, fy);
+    return cv;
+  }
+
+  function openStripPreview(no){
+    let s = null;
+    for(let i = 0; i < state.strips.length; i++){
+      if(state.strips[i].no === no) s = state.strips[i];
+    }
+    if(!s) return;
+    let data = '';
+    try { data = renderStripCanvas(s).toDataURL('image/png'); } catch(err){ return; }
+    lbGid = -1;
+    lbHolder.innerHTML = '';
+    const wrap = document.createElement('div');
+    wrap.className = 'lb-strip-wrap';
+    const img = document.createElement('img');
+    img.src = data;
+    img.className = 'lb-media';
+    img.style.maxHeight = '78vh';
+    wrap.appendChild(img);
+    // 整条上盖 4 个热区：点哪格看哪张
+    const px0 = RAIL + F_PAD;
+    s.items.forEach(function(item, i){
+      const d = document.createElement('div');
+      d.className = 'lb-cell';
+      d.style.left = (px0 / STRIP_W * 100) + '%';
+      d.style.width = (PHOTO_W / STRIP_W * 100) + '%';
+      d.style.top = ((TOPPAD + i * (PHOTO_H + GAP_P)) / s.h * 100) + '%';
+      d.style.height = (PHOTO_H / s.h * 100) + '%';
+      d.title = item.name || '';
+      d.onclick = function(){ openLightbox(item.gid); };
+      wrap.appendChild(d);
+    });
+    lbHolder.appendChild(wrap);
+    lbName.textContent = '整条 No.' + String(s.no).padStart(2, '0');
+    lbDl.textContent = '下载整条';
+    lbIdx.textContent = s.items.length + ' 张';
+    lbDl.onclick = function(){
+      const a = document.createElement('a');
+      a.href = data;
+      a.download = 'photobooth-strip-' + String(s.no).padStart(2, '0') + '.png';
+      a.click();
+    };
+    lightbox.classList.add('on', 'strip-mode');
+  }
+
+  function closeLightbox(){
+    lightbox.classList.remove('on', 'strip-mode');
+    lbHolder.innerHTML = '';
+    lbGid = -1;
+  }
+  function nav(d){
+    if(lbGid < 0 || !state.items.length) return;
+    const n = (lbGid + d + state.items.length) % state.items.length;
+    openLightbox(n);
+  }
+  document.getElementById('lbClose').onclick = closeLightbox;
+  document.getElementById('lbPrev').onclick = function(){ nav(-1); };
+  document.getElementById('lbNext').onclick = function(){ nav(1); };
+  lightbox.addEventListener('click', function(e){ if(e.target === lightbox) closeLightbox(); });
+  document.addEventListener('keydown', function(e){
+    if(!lightbox.classList.contains('on')) return;
+    if(e.key === 'Escape') closeLightbox();
+    if(e.key === 'ArrowLeft') nav(-1);
+    if(e.key === 'ArrowRight') nav(1);
+  });
+
+  /* ================= 画布点击 ================= */
+  canvas.addEventListener('click', function(e){
+    const r = canvas.getBoundingClientRect();
+    const x = (e.clientX - r.left) * (W / r.width);
+    const y = (e.clientY - r.top) * (H / r.height);
+    for(let i = state.hitRects.length - 1; i >= 0; i--){
+      const h = state.hitRects[i];
+      if(x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h){
+        openLightbox(h.gid);
+        return;
+      }
+    }
+    for(let i = state.stripRects.length - 1; i >= 0; i--){
+      const h = state.stripRects[i];
+      if(x >= h.x && x <= h.x + h.w && y >= h.y && y <= h.y + h.h){
+        openStripPreview(h.no);
+        return;
+      }
+    }
+  });
+
+  /* ================= 交互：上传 ================= */
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('fileInput');
+  const app = document.getElementById('app');
+
+  drop.onclick = function(){ fileInput.click(); };
+  fileInput.onchange = function(){
+    addFiles(fileInput.files);
+    fileInput.value = '';
+  };
+
+  ['dragenter','dragover'].forEach(function(t){
+    window.addEventListener(t, function(e){
+      e.preventDefault();
+      app.classList.add('dragging');
+    });
+  });
+  ['dragleave','drop'].forEach(function(t){
+    window.addEventListener(t, function(e){
+      e.preventDefault();
+      if(t === 'drop' && e.dataTransfer && e.dataTransfer.files){
+        addFiles(e.dataTransfer.files);
+      }
+      if(t === 'dragleave' && e.relatedTarget) return;
+      app.classList.remove('dragging');
+    });
+  });
+
+  /* ================= 交互：格子纸 ================= */
+  document.getElementById('papers').addEventListener('click', function(e){
+    const el = e.target.closest('.paper');
+    if(!el) return;
+    document.querySelectorAll('.paper').forEach(function(n){ n.classList.remove('on'); });
+    el.classList.add('on');
+    state.paper = el.dataset.p;
+  });
+
+  /* ================= 交互：音效 ================= */
+  const volRange = document.getElementById('volRange');
+  const volVal = document.getElementById('volVal');
+  volRange.addEventListener('input', function(){
+    const v = parseInt(this.value, 10) || 0;
+    volVal.textContent = v + '%';
+    Sound.setVolume(v / 100);
+  });
+
+  const soundSw = document.getElementById('soundSw');
+  soundSw.onclick = function(){
+    const v = !Sound.on;
+    soundSw.classList.toggle('on', v);
+    Sound.setOn(v);
+  };
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function(t){
+    window.addEventListener(t, function(){ if(Sound.on) Sound.ensure(); }, { once: true, passive: true });
+  });
+
+  /* ================= 交互：速度 ================= */
+  document.getElementById('seg').addEventListener('click', function(e){
+    const b = e.target.closest('button');
+    if(!b) return;
+    this.querySelectorAll('button').forEach(function(n){ n.classList.remove('on'); });
+    b.classList.add('on');
+    state.speedScale = parseFloat(b.dataset.s);
+  });
+
+  /* ================= 交互：循环 ================= */
+  const loopSw = document.getElementById('loopSw');
+  loopSw.onclick = function(){
+    state.loop = !state.loop;
+    loopSw.classList.toggle('on', state.loop);
+  };
+
+  /* ================= 交互：清空 ================= */
+  document.getElementById('clearBtn').onclick = function(){
+    state.items.forEach(function(it){
+      if(it.type === 'video'){ try{ it.el.pause(); }catch(e){} }
+      URL.revokeObjectURL(it.url);
+    });
+    state.items = [];
+    state.queue = [];
+    state.strips = [];
+    state.history = [];
+    state.current = null;
+    state.printing = false;
+    state.tapeShift = 0;
+    state.shiftTarget = 0;
+    state.stripNo = 0;
+    state.hasPrinted = false;
+    state.pauseUntil = 0;
+    Sound.stop();
+    cleanRail();
+    updateCount();
+  };
+
+  /* ================= 全屏 ================= */
+  const stageWrap = document.getElementById('stageWrap');
+  document.getElementById('fsBtn').onclick = function(){
+    if(stageWrap.requestFullscreen) stageWrap.requestFullscreen();
+    else if(stageWrap.webkitRequestFullscreen) stageWrap.webkitRequestFullscreen();
+  };
+  document.getElementById('fsExit').onclick = function(){
+    if(document.exitFullscreen) document.exitFullscreen();
+  };
+
+  /* ================= 录制（导出打印过程视频） ================= */
+  let recorder = null, chunks = [], recStart = 0, recTimer = null, recMime = 'video/webm', recAudio = null;
+  const recBtn = document.getElementById('recBtn');
+  const fsRec = document.getElementById('fsRec');
+  const recBadge = document.getElementById('recBadge');
+  const recTime = document.getElementById('recTime');
+
+  function pickMime(){
+    const list = [
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/mp4;codecs=avc1.42E01E',
+      'video/webm;codecs=vp9',
+      'video/webm;codecs=vp8',
+      'video/webm'
+    ];
+    for(let i = 0; i < list.length; i++){
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])){
+        return list[i];
+      }
+    }
+    return '';
+  }
+
+  function fmt(ms){
+    const s = Math.floor(ms / 1000);
+    return String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+  }
+
+  function restartForRecord(){
+    state.strips = [];
+    state.queue = state.items.slice();
+    state.current = null;
+    state.printing = false;
+    state.tapeShift = 0;
+    state.shiftTarget = 0;
+    state.stripNo = 0;
+    state.hasPrinted = false;
+    state.history = [];
+    state.pauseUntil = performance.now() + 500;
+    cleanRail();
+    updateCount();
+  }
+
+  function startRecord(){
+    if(recorder) return;
+    if(!state.items.length){
+      document.getElementById('tipText').textContent = '先上传照片或视频，再来录制出片过程。';
+      return;
+    }
+    if(!canvas.captureStream || !window.MediaRecorder){
+      document.getElementById('tipText').textContent = '当前浏览器不支持画布录制，建议用 Chrome / Edge 打开。';
+      return;
+    }
+
+    recMime = pickMime();
+    restartForRecord();
+
+    composeFrame();
+    let stream = recCanvas.captureStream(30);
+    recAudio = null;
+    try{
+      if(Sound.ctx && Sound.on && Sound.ctx.createMediaStreamDestination){
+        recAudio = Sound.ctx.createMediaStreamDestination();
+        Sound.master.connect(recAudio);
+        const at = recAudio.stream.getAudioTracks()[0];
+        if(at) stream.addTrack(at);
+        else { recAudio = null; }
+      }
+    }catch(e){ recAudio = null; }
+
+    const opts = { videoBitsPerSecond: 9000000 };
+    if(recMime) opts.mimeType = recMime;
+    try{
+      recorder = new MediaRecorder(stream, opts);
+    }catch(err){
+      try{ recorder = new MediaRecorder(stream); recMime = ''; }
+      catch(e2){ document.getElementById('tipText').textContent = '录制启动失败，请换 Chrome 再试。'; return; }
+    }
+
+    chunks = [];
+    recorder.ondataavailable = function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    recorder.onstop = function(){
+      const type = recMime || 'video/webm';
+      const blob = new Blob(chunks, { type: type });
+      const ext = type.indexOf('mp4') >= 0 ? 'mp4' : 'webm';
+      document.getElementById('tipText').textContent =
+        '已保存 .' + ext + '（含出片音效），在下载文件夹里。';
+      const a = document.createElement('a');
+      const d = new Date();
+      const p = function(n){ return String(n).padStart(2,'0'); };
+      a.download = 'photobooth-' + d.getFullYear() + p(d.getMonth()+1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()) + '.' + ext;
+      a.href = URL.createObjectURL(blob);
+      a.click();
+      setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+      chunks = [];
+    };
+
+    recorder.start(1000);
+    recStart = performance.now();
+    recBadge.classList.add('on');
+    recBtn.classList.add('stop');
+    recBtn.classList.remove('rec');
+    recBtn.textContent = '■ 停止并保存视频';
+    fsRec.textContent = '■ 停止录制';
+    document.getElementById('tipText').textContent = '录制中：保持标签页在前台，打印完可直接点停止保存。';
+    recTimer = setInterval(function(){
+      recTime.textContent = fmt(performance.now() - recStart);
+    }, 400);
+  }
+
+  function stopRecord(){
+    if(!recorder) return;
+    try{ recorder.stop(); }catch(e){}
+    recorder = null;
+    try{ if(recAudio){ Sound.master.disconnect(recAudio); recAudio = null; } }catch(e){}
+    Sound.stop();
+    clearInterval(recTimer);
+    recBadge.classList.remove('on');
+    recBtn.classList.remove('stop');
+    recBtn.classList.add('rec');
+    recBtn.textContent = '● 一键下载（录制打印过程）';
+    fsRec.textContent = '● 开始录制';
+    document.getElementById('tipText').textContent = '视频已开始下载；想再录一次，点上面的按钮即可重新出片。';
+  }
+
+  recBtn.onclick = function(){ if(recorder) stopRecord(); else startRecord(); };
+  fsRec.onclick = function(){
+    if(recorder) stopRecord();
+    else startRecord();
+  };
+
+  /* ================= 启动 ================= */
+  buildPaperThumbs();
+  stamp();
+
+  function boot(){
+    lastT = performance.now();
+    requestAnimationFrame(loop);
+  }
+  if(document.fonts && document.fonts.ready){
+    document.fonts.ready.then(boot).catch(boot);
+  } else {
+    boot();
+  }
+})();
+</script>
+</body>
+</html>
